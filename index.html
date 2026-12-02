@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>Inventra</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="script.js" defer></script>
+</head>
+
+<body>
+    <main>
+        <section class="panel">
+            <header class="brand">
+                <span class="brand-mark" aria-hidden="true">
+                    <svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M24 7 40 16 24 25 8 16 24 7Z" stroke="#b89361" stroke-width="2"
+                            stroke-linejoin="round" />
+                        <path d="m8 23 16 9 16-9M8 30l16 9 16-9" stroke="#b89361" stroke-width="2"
+                            stroke-linecap="round" stroke-linejoin="round" />
+                    </svg>
+                </span>
+                <span class="brand-copy">
+                    <span class="brand-kicker">INVENTORY MANAGEMENT</span>
+                    <h1>Inventra</h1>
+                </span>
+            </header>
+            <div class="tools">
+                <div id="groupSelector" class="group-selector">
+                    <select id="groupSelect" aria-label="Select inventory group"></select>
+                </div>
+                <input id="search" placeholder="Search" aria-label="Search inventory">
+                <button class="primary" id="add" aria-label="Add item" title="Add item">
+                    <span class="add-icon" aria-hidden="true">+</span>
+                </button>
+            </div>
+            <div id="notice"></div>
+            <p id="emptyState" class="empty-state" role="status" hidden>No matching items.</p>
+            <div id="inventoryTable" class="scroll">
+                <table>
+                    <thead>
+                        <tr>
+                            <th aria-sort="none">
+                                <div class="item-sort-controls">
+                                    <button class="sort-header" data-sort="name" aria-label="Sort by item name">ITEM
+                                       <span class="sort-indicator" aria-hidden="true"></span></button>
+                                    <button class="sort-header" data-sort="status" aria-label="Sort by stock status">STATUS
+                                        <span class="sort-indicator" aria-hidden="true"></span></button>
+                                </div>
+                            </th>
+                            <th class="num-head" aria-sort="none"><button class="sort-header"
+                                    data-sort="current" aria-label="Sort by on-hand quantity">ON HAND <span
+                                        class="sort-indicator" aria-hidden="true"></span></button></th>
+                            <th class="num-head" aria-sort="none"><button class="sort-header"
+                                    data-sort="order" aria-label="Sort by quantity to order">TO ORDER <span
+                                        class="sort-indicator" aria-hidden="true"></span></button></th>
+                        </tr>
+                    </thead>
+                    <tbody id="rows"></tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+    <dialog id="modal" aria-labelledby="modalTitle">
+        <form id="newItem">
+            <header class="dialog-heading">
+                <p class="dialog-eyebrow">INVENTORY</p>
+                <h2 id="modalTitle">Add inventory item</h2>
+                <p id="modalDescription">Add an item, its group, on-hand quantity, and goal.</p>
+            </header>
+            <label class="dialog-field">Item name
+                <input id="itemName" name="name" required maxlength="100" autocomplete="off">
+            </label>
+            <p id="modalError" class="dialog-error" role="alert" aria-live="polite"></p>
+            <label class="dialog-field">Group (optional)
+                <input id="itemGroup" name="group" maxlength="60" list="groupOptions"
+                    placeholder="e.g. Cakes" autocomplete="off">
+                <datalist id="groupOptions"></datalist>
+            </label>
+            <div class="dialog-fields">
+                <label class="dialog-field">On hand
+                    <input name="current" type="number" min="0" step="1" value="0" required>
+                </label>
+                <label class="dialog-field">Goal
+                    <input name="goal" type="number" min="0" step="1" value="5" required>
+                </label>
+            </div>
+            <div class="dialog-actions">
+                <button type="button" id="deleteItem" class="danger" hidden>Delete item</button>
+                <div class="dialog-actions-main">
+                    <button class="primary" id="saveItem" type="submit">Add item</button>
+                    <button type="button" id="cancel">Cancel</button>
+                </div>
+            </div>
+        </form>
+    </dialog>
+    
+</body>
+
+</html>
