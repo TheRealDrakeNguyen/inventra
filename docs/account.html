@@ -2,25 +2,24 @@
     <h2 id="authTitle">Sign in to Inventra</h2>
     <p id="authDescription">Sign in to access your inventory.</p>
     <form id="authForm" class="auth-form">
-        <label class="dialog-field">Email<input name="email" type="email" autocomplete="email" required></label>
-        <label class="dialog-field">Password<input name="password" type="password" autocomplete="current-password" minlength="6" required></label>
+        <label class="dialog-field"><span class="field-caption">Email</span><input name="email" type="email" autocomplete="email" required></label>
+        <label class="dialog-field"><span class="field-caption">Password</span><input name="password" type="password" autocomplete="current-password" minlength="6" required></label>
         <p id="authMessage" role="status" aria-live="polite"></p>
         <div class="auth-actions"><button class="primary" type="submit">Sign in</button><button id="signUp" type="button">Create account</button><button id="forgotPassword" type="button">Forgot password?</button></div>
     </form>
     <form id="recoveryRequestForm" class="auth-form" hidden>
-        <label class="dialog-field">Email<input id="recoveryEmail" type="email" autocomplete="email" required></label>
+        <label class="dialog-field"><span class="field-caption">Email</span><input id="recoveryEmail" type="email" autocomplete="email" required></label>
         <p id="recoveryMessage" role="status" aria-live="polite"></p>
         <div class="auth-actions"><button class="primary" type="submit">Send reset link</button><button id="cancelRecovery" type="button">Back to sign in</button></div>
     </form>
     <form id="updatePasswordForm" class="auth-form" hidden>
-        <label class="dialog-field">New password<input id="newPassword" type="password" autocomplete="new-password" minlength="6" required></label>
-        <label class="dialog-field">Confirm new password<input id="confirmNewPassword" type="password" autocomplete="new-password" minlength="6" required></label>
+        <label class="dialog-field"><span class="field-caption">New password</span><input id="newPassword" type="password" autocomplete="new-password" minlength="6" required></label>
+        <label class="dialog-field"><span class="field-caption">Confirm new password</span><input id="confirmNewPassword" type="password" autocomplete="new-password" minlength="6" required></label>
         <p id="updatePasswordMessage" role="status" aria-live="polite"></p>
         <div class="auth-actions"><button class="primary" type="submit">Update password</button></div>
     </form>
 </section>
 <section id="accountView" class="account-view" aria-labelledby="accountTitle" hidden>
-    <button id="backToInventory" class="account-back" type="button">← Back to inventory</button>
     <div class="account-heading">
         <span class="account-kicker">YOUR ACCOUNT</span>
         <h2 id="accountTitle" tabindex="-1">Account settings</h2>
@@ -33,29 +32,49 @@
                 <span class="account-field-label">Email address</span>
                 <span id="accountEmail" class="account-email"></span>
             </div>
+            <div class="account-id-block">
+                <span class="account-field-label">Account ID</span>
+                <code id="accountId" class="account-id"></code>
+            </div>
             <form id="displayNameForm" class="account-profile-form">
-                <label class="account-field-label" for="displayNameInput">Display name</label>
-                <input id="displayNameInput" type="text" maxlength="50" autocomplete="nickname" required>
+                <div class="field-with-caption">
+                    <label class="field-caption" for="displayNameInput">Display name</label>
+                    <input id="displayNameInput" type="text" maxlength="50" autocomplete="nickname" required>
+                </div>
                 <p id="displayNameMessage" class="account-profile-message" role="status" aria-live="polite"></p>
                 <button class="primary" type="submit">Save display name</button>
             </form>
         </section>
         <section class="account-card account-sharing-card" aria-labelledby="shareInventoryTitle">
             <h3 id="shareInventoryTitle">Inventory access</h3>
-            <p>Share all groups with an existing Inventra account. Choose view-only or item-management access. Sharing with the same email updates access.</p>
-            <form id="shareInventoryForm" class="account-profile-form">
-                <label class="account-field-label" for="shareInventoryEmail">Account email</label>
-                <input id="shareInventoryEmail" type="email" autocomplete="email" required>
-                <label class="account-field-label" for="shareInventoryAccess">Access</label>
-                <select id="shareInventoryAccess">
-                    <option value="viewer">View only</option>
-                    <option value="editor">Add, edit, and delete items</option>
-                </select>
-                <p id="shareInventoryMessage" class="account-profile-message" role="status" aria-live="polite"></p>
-                <button class="primary" type="submit">Share or update access</button>
+            <p>Share all groups with an existing Inventra account. Viewing is included.</p>
+            <form id="shareInventoryForm" class="account-profile-form inventory-share-compose">
+                <div class="field-with-caption">
+                    <label class="field-caption" for="shareInventoryEmail">Account email</label>
+                    <input id="shareInventoryEmail" type="email" autocomplete="off" placeholder="name@example.com" required>
+                </div>
+                <fieldset id="shareInventoryPermissions" class="inventory-permissions">
+                    <legend class="account-field-label">Additional permissions</legend>
+                    <div class="inventory-permission-options">
+                        <label><input name="can_add" type="checkbox"> Add</label>
+                        <label><input name="can_edit" type="checkbox"> Edit</label>
+                        <label><input name="can_delete" type="checkbox"> Delete</label>
+                    </div>
+                </fieldset>
+                <div class="inventory-share-submit">
+                    <button class="primary" type="submit">Share access</button>
+                    <p id="shareInventoryMessage" class="account-profile-message" role="status"></p>
+                </div>
             </form>
-            <h4>People with access</h4>
-            <ul id="inventoryShareList" class="inventory-share-list" aria-live="polite"></ul>
+            <div class="inventory-share-heading">
+                <h4>People with access</h4>
+                <span id="inventoryShareCount" class="inventory-share-count" hidden></span>
+            </div>
+            <p id="inventoryShareLoading" class="inventory-share-loading" role="status" hidden>Loading access…</p>
+            <p id="inventoryShareEmpty" class="inventory-share-empty" hidden>No one has access yet.</p>
+            <p id="inventoryShareListMessage" class="inventory-share-list-message" role="status"></p>
+            <button id="inventoryShareRetry" class="inventory-share-retry" type="button" hidden>Try again</button>
+            <ul id="inventoryShareList" class="inventory-share-list" aria-labelledby="shareInventoryTitle"></ul>
         </section>
     </div>
     <div class="account-settings-footer">
@@ -63,24 +82,31 @@
             <button id="signOut" type="button">Sign out</button>
         </div>
         <details class="account-danger-zone">
-            <summary>More account options</summary>
-            <p>You can permanently remove your account and inventory here.</p>
+            <summary>Danger zone</summary>
+            <p>Deleting your account permanently removes your profile, inventory, and shared access.</p>
             <button id="deleteAccount" class="account-delete" type="button">Delete account</button>
         </details>
     </div>
     <p id="accountNotice" class="account-delete-error" role="status" aria-live="polite"></p>
 </section>
-<dialog id="deleteAccountDialog" aria-labelledby="deleteAccountTitle" aria-describedby="deleteAccountDescription">
+<dialog id="deleteAccountDialog" class="account-delete-dialog" aria-labelledby="deleteAccountTitle" aria-describedby="deleteAccountDescription deleteAccountConsequences deleteAccountHint">
     <form id="deleteAccountForm">
         <h2 id="deleteAccountTitle">Delete your account?</h2>
-        <p id="deleteAccountDescription">This permanently deletes your account and all items in your inventory. This cannot be undone.</p>
-        <label class="dialog-field">Type DELETE to confirm
-            <input id="deleteAccountConfirmation" autocomplete="off" required pattern="DELETE">
+        <p id="deleteAccountDescription">This action cannot be undone. Deleting your account removes:</p>
+        <ul id="deleteAccountConsequences" class="account-delete-consequences">
+            <li>Your account and profile</li>
+            <li>All inventory groups and items</li>
+            <li>All inventory sharing access</li>
+        </ul>
+        <label class="dialog-field">
+            <span class="field-caption">Type DELETE to continue</span>
+            <input id="deleteAccountConfirmation" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="DELETE" required pattern="DELETE">
         </label>
+        <p id="deleteAccountHint" class="account-delete-hint" role="status" aria-live="polite">The permanent delete button unlocks when you type DELETE exactly.</p>
         <p id="deleteAccountError" class="account-delete-error" role="alert"></p>
         <div class="dialog-actions">
             <button type="button" id="cancelAccountDeletion">Cancel</button>
-            <button type="submit" id="confirmAccountDeletion" class="account-delete-confirm">Delete account</button>
+            <button type="submit" id="confirmAccountDeletion" class="account-delete-confirm" disabled>Permanently delete account</button>
         </div>
     </form>
 </dialog>

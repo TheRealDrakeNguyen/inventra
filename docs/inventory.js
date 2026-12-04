@@ -144,9 +144,11 @@ function activeInventoryContext() {
   return inventoryContexts.find(context => context.owner_id === activeInventoryOwnerId);
 }
 
-function canEditActiveInventory() {
+function canChangeActiveInventory(action) {
+  if (!currentUserId) return false;
+  if (activeInventoryOwnerId === currentUserId) return true;
   const context = activeInventoryContext();
-  return context ? context.access_level !== 'viewer' : activeInventoryOwnerId === currentUserId;
+  return context?.[`can_${action}`] ?? (context?.access_level === 'editor');
 }
 
 function renderInventorySelector() {
@@ -155,7 +157,7 @@ function renderInventorySelector() {
   select.innerHTML = inventoryContexts.map(context => {
     const label = context.owner_id === currentUserId
       ? 'My inventory'
-      : `${context.display_name}'s inventory`;
+        : `${context.display_name}'s inventory · ${context.owner_email || context.owner_id.slice(0, 8)}`;
     return `<option value="${safe(context.owner_id)}">${safe(label)}</option>`;
   }).join('');
   if (activeInventoryOwnerId) select.value = activeInventoryOwnerId;
@@ -170,6 +172,8 @@ function connectionStatus(state) {
 }
 
 function renderItem(item) {
+  const canEdit = canChangeActiveInventory('edit');
+  const canOpenItem = canEdit || canChangeActiveInventory('delete');
   const status = stockStatus(item);
   const statusClass = order(item)
     ? item.current
@@ -177,13 +181,12 @@ function renderItem(item) {
       : 'empty'
     : '';
   return `
-    <tr
+    <tr role="row"
       data-i="${item.index}"
-      tabindex="0"
-      aria-label="Edit ${safe(item.name)}"
-      ${busy || demoMode || !canEditActiveInventory() ? 'aria-disabled="true"' : ''}
+      ${canOpenItem ? `tabindex="0" aria-label="${canEdit ? 'Edit' : 'Open'} ${safe(item.name)}"` : ''}
+      ${busy || demoMode || !canOpenItem ? 'aria-disabled="true"' : ''}
     >
-      <td>
+      <td role="cell">
         <div class="item-cell-content">
           <span class="item-copy">${safe(item.name)}</span>
           ${status ? `<span class="pill ${statusClass}" role="img" aria-label="${safe(status)}">
@@ -191,21 +194,23 @@ function renderItem(item) {
           </span>` : ''}
         </div>
       </td>
-      <td class="num-col">
+      <td role="cell" class="num-col">
+        <span class="mobile-quantity-label" aria-hidden="true">On hand</span>
         ${item.current == null ? '<span aria-label="Quantity not tracked">—</span>' : `<div class="qty">
           <input
-            aria-label="On hand"
+            aria-label="On hand for ${safe(item.name)}"
             type="number"
             min="0"
             step="1"
             data-i="${item.index}"
             data-field="current"
             value="${item.current}"
-            ${busy || demoMode || !canEditActiveInventory() ? 'disabled' : ''}
+            ${busy || demoMode || !canEdit ? 'disabled' : ''}
           >
         </div>`}
       </td>
-      <td class="num-col">
+      <td role="cell" class="num-col">
+        <span class="mobile-quantity-label" aria-hidden="true">To order</span>
         <span class="order-value">${order(item) ?? '—'}</span>
       </td>
     </tr>
@@ -353,7 +358,7 @@ function render() {
       });
     });
 
-  $('add').disabled = busy || demoMode || !canEditActiveInventory();
+  $('add').disabled = busy || demoMode || !canChangeActiveInventory('add');
 
   if (scrollContainer) {
     scrollContainer.scrollLeft = scrollPosition.left;
@@ -400,12 +405,21 @@ async function sync() {
       inventoryContexts[0];
     const nextOwnerId = selectedContext?.owner_id || currentUserId;
     if (nextOwnerId !== activeInventoryOwnerId) {
+      if ($('modal').open) {
+        clearTimeout(autosaveTimer);
+        editingId = null;
+        editingName = null;
+        $('modal').close();
+      }
       activeInventoryOwnerId = nextOwnerId;
       selectedGroupKey = restoreGroupSelection(currentUserId, activeInventoryOwnerId);
       data = [];
       dataQuery = '';
       lastGroups = [];
       saveInventorySelection();
+    }
+    if ($('modal').open && editingId != null) {
+      updateItemPermissions();
     }
     render();
     requestedOwnerId = activeInventoryOwnerId;
@@ -427,13 +441,11 @@ async function sync() {
     dataQuery = query;
     demoMode = false;
     connectionStatus('connected');
-    const sharedInventoryCount = inventoryContexts.filter(context => context.owner_id !== currentUserId).length;
+    const allowedActions = ['add', 'edit', 'delete'].filter(canChangeActiveInventory);
     notice(activeInventoryOwnerId === currentUserId
-      ? sharedInventoryCount
-        ? `You have access to ${sharedInventoryCount} shared ${sharedInventoryCount === 1 ? 'inventory' : 'inventories'}. Select one from the inventory menu.`
-        : ''
-      : canEditActiveInventory()
-        ? 'You can add, edit, and delete items in this shared inventory.'
+      ? ''
+      : allowedActions.length
+        ? `You can ${new Intl.ListFormat('en').format(allowedActions)} items in this shared inventory.`
         : 'You have view-only access to this shared inventory.');
     connected = true;
   } catch (error) {
@@ -453,8 +465,11 @@ async function sync() {
 
 async function mutate(action) {
   if (busy || !currentUserId || !client) return false;
-  if (!canEditActiveInventory()) {
-    notice('You have view-only access to this shared inventory.');
+  const permission = action.type === 'set' ? 'edit' : action.type;
+  if (!canChangeActiveInventory(permission)) {
+    const message = `You don’t have permission to ${permission} items in this inventory.`;
+    notice(message);
+    if (action.type === 'add') $('modalError').textContent = message;
     return false;
   }
   const epoch = sessionEpoch;
@@ -477,7 +492,7 @@ async function mutate(action) {
     const { data: result, error } = await operation.select();
     if (error) throw error;
     if (epoch !== sessionEpoch) return false;
-    if (!result.length) throw new Error('Item not found. Refresh and try again.');
+    if (!result.length) throw new Error('The item is unavailable or your permissions have changed.');
     busy = false;
     const refreshed = await sync();
     if (!refreshed) notice('Saved, but could not refresh inventory.');
@@ -506,8 +521,10 @@ async function mutate(action) {
   }
 }
 
-function editItem(index) {
-  if (busy || demoMode || !canEditActiveInventory()) {
+function openItem(index) {
+  const canEdit = canChangeActiveInventory('edit');
+  const canDelete = canChangeActiveInventory('delete');
+  if (busy || demoMode || (!canEdit && !canDelete)) {
     return;
   }
 
@@ -521,11 +538,9 @@ function editItem(index) {
   $('newItem').elements.goal.value = item.goal ?? '';
   updateQuantityFields();
   $('itemGroup').value = item.group || '';
-  $('modalTitle').textContent = 'Edit item';
   $('modalError').textContent = '';
   $('saveItem').hidden = true;
   $('saveStatus').textContent = '';
-  $('deleteItem').hidden = false;
   $('modal').showModal();
   $('modal').querySelector('.dialog-heading').focus();
   document.activeElement.blur();
@@ -538,7 +553,7 @@ $('rows').onclick = event => {
 
   const row = event.target.closest('tr[data-i]');
   if (row) {
-    editItem(+row.dataset.i);
+    openItem(+row.dataset.i);
   }
 };
 
@@ -548,7 +563,7 @@ $('rows').onkeydown = event => {
     (event.key === 'Enter' || event.key === ' ')
   ) {
     event.preventDefault();
-    editItem(+event.target.dataset.i);
+    openItem(+event.target.dataset.i);
   }
 };
 
@@ -622,6 +637,7 @@ $('rows')
   render();
 };
 $('add').onclick = () => {
+  if (busy || demoMode || !canChangeActiveInventory('add')) return;
   editingName = null;
   editingId = null;
   $('newItem').reset();
@@ -638,11 +654,26 @@ $('add').onclick = () => {
 function updateQuantityFields() {
   const form = $('newItem');
   const enabled = $('trackQuantity').checked;
+  updateItemPermissions();
   $('quantityFields').hidden = !enabled;
   form.elements.current.disabled = !enabled;
   form.elements.current.required = enabled;
   form.elements.goal.disabled = !enabled;
   if (enabled && form.elements.current.value === '') form.elements.current.value = '0';
+}
+
+function updateItemPermissions() {
+  const form = $('newItem');
+  const readOnly = editingId != null && !canChangeActiveInventory('edit');
+  form.elements.name.readOnly = readOnly;
+  form.elements.group.readOnly = readOnly;
+  $('trackQuantity').disabled = readOnly;
+  form.elements.current.readOnly = readOnly;
+  form.elements.goal.readOnly = readOnly;
+  if (editingId != null) {
+    $('modalTitle').textContent = readOnly ? 'Item details' : 'Edit item';
+    $('deleteItem').hidden = !canChangeActiveInventory('delete');
+  }
 }
 
 function editValues() {
@@ -670,7 +701,7 @@ async function saveEdit() {
   while (autosavePromise) {
     if (!await autosavePromise) return false;
   }
-  if (editingId == null || !currentUserId || !canEditActiveInventory()) return false;
+  if (editingId == null || !canChangeActiveInventory('edit')) return false;
   const values = editValues();
   if (!values) { $('saveStatus').textContent = 'Changes not saved'; return false; }
   const snapshot = JSON.stringify(values);
@@ -682,7 +713,7 @@ async function saveEdit() {
     try {
       const { data: rows, error } = await client.from('inventory').update(values).eq('id', id).select();
       if (error) throw error;
-      if (!rows.length) throw new Error('Item no longer exists.');
+      if (!rows.length) throw new Error('The item is unavailable or your permissions have changed.');
       if (epoch !== sessionEpoch || editingId !== id) return false;
       lastSavedEdit = snapshot;
       editingName = values.name;
@@ -703,7 +734,7 @@ async function saveEdit() {
 }
 
 function scheduleEditSave() {
-  if (editingId == null) return;
+  if (editingId == null || !canChangeActiveInventory('edit')) return;
   clearTimeout(autosaveTimer);
   $('modalError').textContent = '';
   $('saveStatus').textContent = 'Unsaved changes';
@@ -715,7 +746,7 @@ $('newItem').addEventListener('input', scheduleEditSave);
 $('newItem').addEventListener('change', () => { if (editingId != null) void saveEdit(); });
 
 async function closeEditor() {
-  while (editingId != null) {
+  while (editingId != null && canChangeActiveInventory('edit')) {
     if (!await saveEdit()) return;
     const values = editValues();
     if (!values) return;
@@ -727,6 +758,7 @@ async function closeEditor() {
   $('modalError').textContent = '';
   $('modal').close();
 }
+$('closeItem').onclick = () => void closeEditor();
 $('modal').addEventListener('cancel', event => { event.preventDefault(); void closeEditor(); });
 $('modal').addEventListener('click', event => {
   if (event.target !== $('modal')) return;
@@ -736,17 +768,18 @@ $('modal').addEventListener('click', event => {
   }
 });
 $('deleteItem').onclick = async () => {
-  if (!canEditActiveInventory()) return;
+  if (editingId == null || !canChangeActiveInventory('delete')) return;
   if (window.confirm(`Delete "${editingName}" from inventory?`)) {
-    clearTimeout(autosaveTimer);
-    if (autosavePromise) await autosavePromise;
     const id = editingId;
     const epoch = sessionEpoch;
+    clearTimeout(autosaveTimer);
+    if (autosavePromise) await autosavePromise;
+    if (epoch !== sessionEpoch || editingId !== id || !canChangeActiveInventory('delete')) return;
     $('deleteItem').disabled = true;
     try {
       const { data: rows, error } = await client.from('inventory').delete().eq('id', id).select();
       if (error) throw error;
-      if (!rows.length) throw new Error('Item no longer exists.');
+      if (!rows.length) throw new Error('The item is unavailable or your permissions have changed.');
       if (epoch !== sessionEpoch || editingId !== id) return;
       editingName = null;
       editingId = null;

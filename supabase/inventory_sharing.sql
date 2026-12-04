@@ -1,5 +1,6 @@
 -- Run after private_inventories.sql, search.sql, and delete_account.sql.
 -- Adds account-level sharing for all items owned by an account.
+-- Follow this with inventory_share_permissions.sql for per-action permissions.
 begin;
 
 create table if not exists public.inventory_shares (

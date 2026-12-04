@@ -15,7 +15,7 @@
     <main>
         <section class="panel">
             <header class="brand">
-                <span class="brand-mark" aria-hidden="true">
+                <span id="brandMark" class="brand-mark" aria-hidden="true">
                     <svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
                         <path d="M24 7 40 16 24 25 8 16 24 7Z" stroke="#b89361" stroke-width="2"
                             stroke-linejoin="round" />
@@ -23,21 +23,33 @@
                             stroke-linecap="round" stroke-linejoin="round" />
                     </svg>
                 </span>
+                <button id="accountBackButton" class="ios-back-button" type="button" aria-label="Back to inventory" title="Back to inventory" hidden>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="m15 18-6-6 6-6" />
+                    </svg>
+                </button>
                 <span class="brand-copy">
                     <h1>Inventra</h1>
                 </span>
-                <div id="inventoryTools" class="tools" hidden>
-                    <div id="inventorySelector" class="group-selector" hidden>
-                        <select id="inventoryOwnerSelect" aria-label="Select inventory"></select>
+                <div id="inventoryTools" hidden>
+                    <div id="inventorySelector" class="group-selector selector-field" hidden>
+                        <label class="field-caption" for="inventoryOwnerSelect">Shared inventory</label>
+                        <select id="inventoryOwnerSelect"></select>
                     </div>
-                    <div id="groupSelector" class="group-selector">
-                        <select id="groupSelect" aria-label="Select inventory group"></select>
+                    <div class="tools">
+                        <div id="groupSelector" class="group-selector selector-field">
+                            <label class="field-caption" for="groupSelect">Group</label>
+                            <select id="groupSelect"></select>
+                        </div>
+                        <label class="search-field">
+                            <span class="field-caption">Search items</span>
+                            <input id="search" type="search" placeholder="Search...">
+                        </label>
+                        <button class="primary" id="add" aria-label="Add item" title="Add item">
+                            <span class="add-icon" aria-hidden="true">+</span>
+                            <span class="add-label">Add item</span>
+                        </button>
                     </div>
-                    <input id="search" type="search" placeholder="Search..." aria-label="Search inventory">
-                    <button class="primary" id="add" aria-label="Add item" title="Add item">
-                        <span class="add-icon" aria-hidden="true">+</span>
-                        <span class="add-label">Add item</span>
-                    </button>
                 </div>
                 <button id="accountSettingsButton" class="account-settings-button" type="button" aria-label="Account settings" title="Account settings" hidden>
                         <span class="account-avatar" aria-hidden="true">
@@ -53,10 +65,10 @@
             <div id="inventoryView" class="inventory-view" hidden>
             <div id="notice" role="status" aria-live="polite"></div>
             <div id="inventoryTable" class="scroll">
-                <table>
-                    <thead>
-                        <tr>
-                            <th aria-sort="none">
+                <table role="table">
+                    <thead role="rowgroup">
+                        <tr role="row">
+                            <th role="columnheader" aria-sort="none">
                                 <div class="item-sort-controls">
                                     <button class="sort-header" data-sort="name" aria-label="Sort by item name">ITEM
                                        <span class="sort-indicator" aria-hidden="true"></span></button>
@@ -64,15 +76,15 @@
                                         <span class="sort-indicator" aria-hidden="true"></span></button>
                                 </div>
                             </th>
-                            <th class="num-head" aria-sort="none"><button class="sort-header"
+                            <th role="columnheader" class="num-head" aria-sort="none"><button class="sort-header"
                                     data-sort="current" aria-label="Sort by on-hand quantity">ON HAND <span
                                         class="sort-indicator" aria-hidden="true"></span></button></th>
-                            <th class="num-head" aria-sort="none"><button class="sort-header"
+                            <th role="columnheader" class="num-head" aria-sort="none"><button class="sort-header"
                                     data-sort="order" aria-label="Sort by quantity to order">TO ORDER <span
                                         class="sort-indicator" aria-hidden="true"></span></button></th>
                         </tr>
                     </thead>
-                    <tbody id="rows"></tbody>
+                    <tbody id="rows" role="rowgroup"></tbody>
                 </table>
                 <p id="emptyState" class="empty-state" role="status" hidden>No matching items.</p>
             </div>
@@ -83,23 +95,34 @@
         <form id="newItem">
             <header class="dialog-heading" tabindex="-1">
                 <h2 id="modalTitle">Add item</h2>
+                <button id="closeItem" class="dialog-close" type="button" aria-label="Close item dialog">×</button>
             </header>
-            <label class="dialog-field">Item name
+            <label class="dialog-field">
+                <span class="field-caption">Item name</span>
                 <input id="itemName" name="name" required maxlength="100" autocomplete="off">
             </label>
             <p id="modalError" class="dialog-error" role="alert" aria-live="polite"></p>
             <p id="saveStatus" class="save-status" role="status" aria-live="polite"></p>
-            <label class="dialog-field">Group (optional)
+            <label class="dialog-field">
+                <span class="field-caption">Group (optional)</span>
                 <input id="itemGroup" name="group" maxlength="60" list="groupOptions"
                     placeholder="e.g. Cakes" autocomplete="off">
                 <datalist id="groupOptions"></datalist>
             </label>
-            <label class="tracking-toggle"><input id="trackQuantity" type="checkbox" checked> Track quantity</label>
+            <label class="tracking-toggle">
+                <span class="tracking-toggle-copy">
+                    <span class="tracking-toggle-title">Track quantity</span>
+                    <span class="tracking-toggle-description" aria-hidden="true">Add on-hand and target counts for this item</span>
+                </span>
+                <input id="trackQuantity" type="checkbox" checked>
+            </label>
             <div id="quantityFields" class="dialog-fields" hidden>
-                <label class="dialog-field">On hand
+                <label class="dialog-field">
+                    <span class="field-caption">On hand</span>
                     <input name="current" type="number" min="0" max="2147483647" step="1" value="0" disabled>
                 </label>
-                <label class="dialog-field">Target (optional)
+                <label class="dialog-field">
+                    <span class="field-caption">Target (optional)</span>
                     <input name="goal" type="number" min="0" max="2147483647" step="1" disabled>
                 </label>
             </div>
