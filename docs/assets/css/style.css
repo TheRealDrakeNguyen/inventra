@@ -403,8 +403,6 @@ button:hover:not(:disabled) {
 
 .tools .search-field { position: relative; display: block; min-width: 0; flex: 1 1 440px; }
 .tools .search-field #search { width: 100%; min-width: 0; flex: none; }
-.search-field .field-caption { left: 34px; }
-
 .tools #search::-webkit-search-cancel-button {
     -webkit-appearance: none;
     width: 16px;
@@ -469,7 +467,7 @@ button:hover:not(:disabled) {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    align-self: center;
+    align-self: flex-end;
     width: 30px;
     height: 30px;
     flex: 0 0 30px;
@@ -949,7 +947,7 @@ tr:hover td { background: #f8f4ee; }
 
 /* Keep controls related without making the compact table feel crowded. */
 .brand { gap: 12px; }
-.tools { align-items: center; }
+.tools { align-items: flex-end; }
 .tools #search, .group-selector select, dialog input {
     border-color: #e2d9ce;
     background-color: #faf7f2;
@@ -986,7 +984,7 @@ dialog h2 { font-size: 26px; }
     th:first-child, td:first-child { padding-left: 12px; }
     .item-sort-controls { gap: 10px; flex-wrap: nowrap; }
     .item-sort-controls .sort-header:last-child { font-size: 9px; }
-    td { padding: 10px 6px; }
+    td { padding: 10px 6px; font-size: 14px; }
     .item-cell-content { align-items: center; flex-direction: row; gap: 6px; }
     .item-copy { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .qty input { width: 52px; height: 44px; font-size: 16px; }
@@ -1157,5 +1155,91 @@ dialog h2 { font-size: 26px; }
     #inventoryView tr:hover td { background: transparent; }
     .dialog-close:hover:not(:disabled) { background: transparent; color: #71665d; }
     .tracking-toggle:hover { border-color: #e2d9ce; box-shadow: none; }
+}
+
+main {
+    width: 100%;
+    max-width: none;
+    margin: 0;
+    padding: 0;
+}
+
+main:has(#accountView:not([hidden])) {
+    max-width: none;
+}
+
+.panel {
+    width: 100%;
+    --app-gutter: clamp(16px, 2vw, 32px);
+    padding: var(--app-gutter);
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+}
+
+#inventoryView #inventoryTable {
+    width: calc(100% + var(--app-gutter) + var(--app-gutter));
+    margin-inline: calc(-1 * var(--app-gutter));
+    border-right: 0;
+    border-left: 0;
+    border-radius: 0;
+}
+
+.account-heading, .account-settings-grid, .account-settings-footer, .account-delete-error {
+    width: 100%;
+    max-width: none;
+}
+
+.account-profile-form .field-with-caption {
+    display: grid;
+    gap: 6px;
+}
+
+.account-profile-form .field-with-caption .field-caption {
+    position: static;
+    width: fit-content;
+    padding: 0;
+    background: transparent;
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: normal;
+    line-height: 1.3;
+    pointer-events: auto;
+    text-transform: none;
+}
+
+.auth-form .dialog-field {
+    gap: 6px;
+}
+
+.auth-form .dialog-field .field-caption {
+    position: static;
+    width: fit-content;
+    padding: 0;
+    background: transparent;
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: normal;
+    line-height: 1.3;
+    pointer-events: auto;
+    text-transform: none;
+}
+
+.auth-form .dialog-field input {
+    font: 15px var(--font-body);
+}
+
+@media (max-width: 760px) {
+    body { font-size: 14px; }
+    .brand h1 { font-size: 20px; }
+    h2 { font-size: 26px; }
+    dialog h2 { font-size: 23px; }
+    .account-heading h2 { font-size: 24px; }
+    .account-heading p, .account-sharing-card > h3 + p, .account-email { font-size: 13px; }
+    .account-profile-card h3, .account-sharing-card h3 { font-size: 16px; }
+    .account-field-label, .inventory-permissions legend { font-size: 12px; }
 }
 

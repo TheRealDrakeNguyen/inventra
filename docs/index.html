@@ -33,18 +33,15 @@
                 </span>
                 <div id="inventoryTools" hidden>
                     <div id="inventorySelector" class="group-selector selector-field" hidden>
-                        <label class="field-caption" for="inventoryOwnerSelect">Shared inventory</label>
-                        <select id="inventoryOwnerSelect"></select>
+                        <select id="inventoryOwnerSelect" aria-label="Shared inventory"></select>
                     </div>
                     <div class="tools">
                         <div id="groupSelector" class="group-selector selector-field">
-                            <label class="field-caption" for="groupSelect">Group</label>
-                            <select id="groupSelect"></select>
+                            <select id="groupSelect" aria-label="Group"></select>
                         </div>
-                        <label class="search-field">
-                            <span class="field-caption">Search items</span>
-                            <input id="search" type="search" placeholder="Search...">
-                        </label>
+                        <div class="search-field">
+                            <input id="search" type="search" aria-label="Search items" placeholder="Search...">
+                        </div>
                         <button class="primary" id="add" aria-label="Add item" title="Add item">
                             <span class="add-icon" aria-hidden="true">+</span>
                             <span class="add-label">Add item</span>
