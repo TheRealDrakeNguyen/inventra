@@ -1,10 +1,23 @@
 (() => {
   const $ = id => document.getElementById(id);
   const accountScript = document.querySelector('script[src$="account.js"]');
-  const appBaseUrl = new URL('.', accountScript?.src || window.location.href);
+  const appBaseUrl = accountScript
+    ? new URL('../..', accountScript.src)
+    : new URL('./', window.location.href);
   const homeUrl = new URL('./', appBaseUrl);
   const accountUrl = new URL('account/', appBaseUrl);
+  const profileAvatarBucket = 'profile-avatars';
+  const profileAvatarMaxBytes = 3 * 1024 * 1024;
+  const profileAvatarUrlLifetime = 60 * 60 * 24 * 7;
+  const profileAvatarTypes = new Map([
+    ['image/jpeg', 'jpg'],
+    ['image/png', 'png'],
+    ['image/webp', 'webp'],
+  ]);
   let client = null;
+  let currentAccountUser = null;
+  let profileAvatarRequest = 0;
+  let profileAvatarBusy = false;
   let getCurrentUserId = () => null;
   let onSessionChange = () => {};
   let onBackToInventory = () => {};
@@ -115,6 +128,132 @@
     if (updateInput) $('displayNameInput').value = displayName;
   }
 
+  function showProfileAvatar(url) {
+    for (const [imageId, fallback] of [
+      ['headerAvatarImage', $('accountSettingsButton').querySelector('.account-avatar svg')],
+      ['profileAvatarImage', $('profileAvatarImage').previousElementSibling],
+    ]) {
+      const image = $(imageId);
+      image.hidden = true;
+      fallback.hidden = false;
+      image.dataset.avatarUrl = url || '';
+      if (url) {
+        image.onload = () => {
+          if (image.src !== image.dataset.avatarUrl) return;
+          image.hidden = false;
+          fallback.hidden = true;
+        };
+        image.src = url;
+      } else {
+        image.onload = null;
+        image.removeAttribute('src');
+        delete image.dataset.avatarUrl;
+      }
+    }
+    $('chooseProfileAvatar').textContent = url ? 'Replace picture' : 'Upload picture';
+  }
+
+  async function refreshProfileAvatar(user) {
+    const request = ++profileAvatarRequest;
+    const userId = user?.id;
+    const avatarPath = user?.user_metadata?.avatar_path;
+    showProfileAvatar(null);
+    if (!client || !userId || avatarPath == null) return true;
+    if (typeof avatarPath !== 'string' || avatarPath.split('/').length !== 2 || !avatarPath.startsWith(`${userId}/`)) {
+      $('profileAvatarMessage').textContent = 'Could not load profile picture: the saved image path is invalid.';
+      return false;
+    }
+    try {
+      const { data, error } = await client.storage
+        .from(profileAvatarBucket)
+        .createSignedUrl(avatarPath, profileAvatarUrlLifetime);
+      if (error) throw error;
+      if (request !== profileAvatarRequest || userId !== getCurrentUserId()) return false;
+      showProfileAvatar(data.signedUrl);
+      return true;
+    } catch (error) {
+      if (request === profileAvatarRequest && userId === getCurrentUserId()) {
+        $('profileAvatarMessage').textContent = `Could not load profile picture: ${error.message}`;
+      }
+      return false;
+    }
+  }
+
+  async function uploadProfileAvatar(file) {
+    if (profileAvatarBusy) return;
+    const extension = profileAvatarTypes.get(file.type);
+    if (!extension) {
+      $('profileAvatarMessage').textContent = 'Choose a JPEG, PNG, or WebP image.';
+      return;
+    }
+    if (file.size === 0 || file.size > profileAvatarMaxBytes) {
+      $('profileAvatarMessage').textContent = 'Choose an image no larger than 3 MB.';
+      return;
+    }
+    if (!client?.storage || !currentAccountUser) {
+      $('profileAvatarMessage').textContent = 'Profile picture upload is unavailable. Check your connection and reload.';
+      return;
+    }
+
+    const user = currentAccountUser;
+    const userId = user.id;
+    const previousPath = user.user_metadata?.avatar_path;
+    const button = $('chooseProfileAvatar');
+    profileAvatarBusy = true;
+    button.disabled = true;
+    $('profileAvatarInput').disabled = true;
+    $('profileAvatarMessage').textContent = 'Uploading profile picture…';
+    try {
+      const storage = client.storage.from(profileAvatarBucket);
+      const path = `${userId}/${crypto.randomUUID()}.${extension}`;
+      const { error: uploadError } = await storage.upload(path, file, {
+        cacheControl: '3600',
+        contentType: file.type,
+        upsert: false,
+      });
+      if (uploadError) throw uploadError;
+
+      const { data, error: updateError } = await client.auth.updateUser({
+        data: { avatar_path: path },
+      });
+      if (updateError) {
+        const { error: cleanupError } = await storage.remove([path]);
+        throw new Error(cleanupError
+          ? `${updateError.message}; temporary image cleanup failed: ${cleanupError.message}`
+          : updateError.message);
+      }
+      if (userId !== getCurrentUserId()) return;
+
+      const loaded = await refreshProfileAvatar(data.user);
+      if (!loaded) return;
+      if (
+        typeof previousPath === 'string'
+        && previousPath.startsWith(`${userId}/`)
+        && previousPath.split('/').length === 2
+        && previousPath !== path
+      ) {
+        const { error: removeError } = await storage.remove([previousPath]);
+        if (userId !== getCurrentUserId()) return;
+        if (removeError) {
+          $('profileAvatarMessage').textContent = `Picture updated, but the previous image could not be removed: ${removeError.message}`;
+          return;
+        }
+      }
+      $('profileAvatarMessage').textContent = 'Profile picture updated.';
+    } catch (error) {
+      if (userId === getCurrentUserId()) {
+        $('profileAvatarMessage').textContent = `Could not upload profile picture: ${error.message}`;
+      }
+    } finally {
+      if (userId === getCurrentUserId()) {
+        profileAvatarBusy = false;
+        button.disabled = false;
+        $('profileAvatarInput').disabled = false;
+      }
+      $('profileAvatarInput').value = '';
+    }
+  }
+
   function applySession(session) {
     $('accountView').hidden = true;
     $('accountBackButton').hidden = true;
@@ -122,9 +261,16 @@
     $('accountEmail').textContent = session?.user?.email || '';
     $('accountId').textContent = session?.user?.id || '';
     $('accountNotice').textContent = '';
+    currentAccountUser = session?.user || null;
+    void refreshProfileAvatar(currentAccountUser);
     const nextSharingUserId = session?.user?.id || null;
     if (nextSharingUserId !== sharingUserId) {
       sharingUserId = nextSharingUserId;
+      profileAvatarBusy = false;
+      $('chooseProfileAvatar').disabled = false;
+      $('profileAvatarInput').disabled = false;
+      $('profileAvatarMessage').textContent = '';
+      $('profileAvatarInput').value = '';
       shareListRequest++;
       $('shareInventoryForm').reset();
       $('shareInventoryMessage').textContent = '';
@@ -371,6 +517,16 @@
   }
 
   function bindAccountUi() {
+    for (const image of document.querySelectorAll('#headerAvatarImage, #profileAvatarImage')) {
+      image.onerror = () => {
+        if (image.src !== image.dataset.avatarUrl) return;
+        image.hidden = true;
+        image.previousElementSibling.hidden = false;
+        $('chooseProfileAvatar').textContent = 'Upload picture';
+        $('profileAvatarMessage').textContent = 'Could not display the profile picture. Upload it again to replace it.';
+      };
+    }
+
     $('authForm').onsubmit = event => {
       event.preventDefault();
       void authenticate(false);
@@ -474,6 +630,14 @@
       } finally {
         submit.disabled = false;
       }
+    };
+
+    $('chooseProfileAvatar').onclick = () => $('profileAvatarInput').click();
+    $('profileAvatarInput').onchange = event => {
+      const input = event.currentTarget;
+      const file = input.files?.[0];
+      input.value = '';
+      if (file) void uploadProfileAvatar(file);
     };
 
     $('shareInventoryForm').onsubmit = event => {
@@ -623,7 +787,7 @@
       onBackToInventory = options.onBackToInventory;
       onRecoveryComplete = options.onRecoveryComplete;
       try {
-        const response = await fetch(new URL('account.html', appBaseUrl));
+        const response = await fetch(new URL('assets/fragments/account.html', appBaseUrl));
         if (!response.ok) throw new Error(`Account screen request failed (${response.status}).`);
         $('accountScreenMount').innerHTML = await response.text();
       } catch (error) {

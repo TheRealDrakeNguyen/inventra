@@ -43,6 +43,10 @@ begin
     raise exception 'An active signed-in session is required' using errcode = '42501';
   end if;
 
+  delete from storage.objects
+  where bucket_id = 'profile-avatars'
+    and left(name, length(user_id::text) + 1) = user_id::text || '/';
+
   delete from auth.users where id = user_id;
   if not found then
     raise exception 'Account not found';

@@ -5,10 +5,10 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <title>Inventra</title>
-    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="assets/css/style.css">
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
-    <script src="account.js" defer></script>
-    <script src="inventory.js" defer></script>
+    <script src="assets/js/account.js" defer></script>
+    <script src="assets/js/inventory.js" defer></script>
 </head>
 
 <body>
@@ -54,6 +54,7 @@
                 <button id="accountSettingsButton" class="account-settings-button" type="button" aria-label="Account settings" title="Account settings" hidden>
                         <span class="account-avatar" aria-hidden="true">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="8" r="3.25"/><path d="M5.5 19a6.5 6.5 0 0 1 13 0" stroke-linecap="round"/></svg>
+                            <img id="headerAvatarImage" class="account-avatar-image" alt="" hidden>
                         </span>
                         <span class="account-label">
                             <span id="headerDisplayName" class="account-display-name"></span>
