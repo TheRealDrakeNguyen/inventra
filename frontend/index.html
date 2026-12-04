@@ -6,7 +6,9 @@
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <title>Inventra</title>
     <link rel="stylesheet" href="style.css">
-    <script src="script.js" defer></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
+    <script src="account.js" defer></script>
+    <script src="inventory.js" defer></script>
 </head>
 
 <body>
@@ -22,21 +24,34 @@
                     </svg>
                 </span>
                 <span class="brand-copy">
-                    <span class="brand-kicker">INVENTORY MANAGEMENT</span>
                     <h1>Inventra</h1>
                 </span>
-            </header>
-            <div class="tools">
-                <div id="groupSelector" class="group-selector">
-                    <select id="groupSelect" aria-label="Select inventory group"></select>
+                <div id="inventoryTools" class="tools" hidden>
+                    <div id="inventorySelector" class="group-selector" hidden>
+                        <select id="inventoryOwnerSelect" aria-label="Select inventory"></select>
+                    </div>
+                    <div id="groupSelector" class="group-selector">
+                        <select id="groupSelect" aria-label="Select inventory group"></select>
+                    </div>
+                    <input id="search" type="search" placeholder="Search..." aria-label="Search inventory">
+                    <button class="primary" id="add" aria-label="Add item" title="Add item">
+                        <span class="add-icon" aria-hidden="true">+</span>
+                        <span class="add-label">Add item</span>
+                    </button>
                 </div>
-                <input id="search" placeholder="Search" aria-label="Search inventory">
-                <button class="primary" id="add" aria-label="Add item" title="Add item">
-                    <span class="add-icon" aria-hidden="true">+</span>
+                <button id="accountSettingsButton" class="account-settings-button" type="button" aria-label="Account settings" title="Account settings" hidden>
+                        <span class="account-avatar" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="8" r="3.25"/><path d="M5.5 19a6.5 6.5 0 0 1 13 0" stroke-linecap="round"/></svg>
+                        </span>
+                        <span class="account-label">
+                            <span id="headerDisplayName" class="account-display-name"></span>
+                            <span id="connectionStatus" class="connection-status" role="status" aria-live="polite" hidden></span>
+                        </span>
                 </button>
-            </div>
-            <div id="notice"></div>
-            <p id="emptyState" class="empty-state" role="status" hidden>No matching items.</p>
+            </header>
+            <div id="accountScreenMount"><p role="status">Loading account screen…</p></div>
+            <div id="inventoryView" class="inventory-view" hidden>
+            <div id="notice" role="status" aria-live="polite"></div>
             <div id="inventoryTable" class="scroll">
                 <table>
                     <thead>
@@ -59,43 +74,43 @@
                     </thead>
                     <tbody id="rows"></tbody>
                 </table>
+                <p id="emptyState" class="empty-state" role="status" hidden>No matching items.</p>
+            </div>
             </div>
         </section>
     </main>
     <dialog id="modal" aria-labelledby="modalTitle">
         <form id="newItem">
-            <header class="dialog-heading">
-                <p class="dialog-eyebrow">INVENTORY</p>
-                <h2 id="modalTitle">Add inventory item</h2>
-                <p id="modalDescription">Add an item, its group, on-hand quantity, and goal.</p>
+            <header class="dialog-heading" tabindex="-1">
+                <h2 id="modalTitle">Add item</h2>
             </header>
             <label class="dialog-field">Item name
                 <input id="itemName" name="name" required maxlength="100" autocomplete="off">
             </label>
             <p id="modalError" class="dialog-error" role="alert" aria-live="polite"></p>
+            <p id="saveStatus" class="save-status" role="status" aria-live="polite"></p>
             <label class="dialog-field">Group (optional)
                 <input id="itemGroup" name="group" maxlength="60" list="groupOptions"
                     placeholder="e.g. Cakes" autocomplete="off">
                 <datalist id="groupOptions"></datalist>
             </label>
-            <div class="dialog-fields">
+            <label class="tracking-toggle"><input id="trackQuantity" type="checkbox" checked> Track quantity</label>
+            <div id="quantityFields" class="dialog-fields" hidden>
                 <label class="dialog-field">On hand
-                    <input name="current" type="number" min="0" step="1" value="0" required>
+                    <input name="current" type="number" min="0" max="2147483647" step="1" value="0" disabled>
                 </label>
-                <label class="dialog-field">Goal
-                    <input name="goal" type="number" min="0" step="1" value="5" required>
+                <label class="dialog-field">Target (optional)
+                    <input name="goal" type="number" min="0" max="2147483647" step="1" disabled>
                 </label>
             </div>
             <div class="dialog-actions">
-                <button type="button" id="deleteItem" class="danger" hidden>Delete item</button>
+                <button type="button" id="deleteItem" class="danger" hidden>Delete</button>
                 <div class="dialog-actions-main">
                     <button class="primary" id="saveItem" type="submit">Add item</button>
-                    <button type="button" id="cancel">Cancel</button>
                 </div>
             </div>
         </form>
     </dialog>
-    
 </body>
 
 </html>
