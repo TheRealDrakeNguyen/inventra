@@ -5,10 +5,11 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <title>Inventra</title>
-    <link rel="stylesheet" href="assets/css/style.css">
+    <link rel="stylesheet" href="assets/css/style.css?v=20261205-28">
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
-    <script src="assets/js/account.js" defer></script>
-    <script src="assets/js/inventory.js" defer></script>
+    <script src="assets/js/account.js?v=20261205-15" defer></script>
+    <script src="assets/js/inventory.js?v=20261205-28" defer></script>
+    <script src="assets/js/ripple.js?v=20261205-5" defer></script>
 </head>
 
 <body>
@@ -32,12 +33,25 @@
                     <h1>Inventra</h1>
                 </span>
                 <div id="inventoryTools" hidden>
-                    <div id="inventorySelector" class="group-selector selector-field" hidden>
-                        <select id="inventoryOwnerSelect" aria-label="Shared inventory"></select>
-                    </div>
                     <div class="tools">
+                        <div id="inventorySelector" class="group-selector selector-field" hidden>
+                            <label class="selector-label" for="inventoryOwnerSelect">Inventory</label>
+                            <select id="inventoryOwnerSelect"></select>
+                        </div>
                         <div id="groupSelector" class="group-selector selector-field">
-                            <select id="groupSelect" aria-label="Group"></select>
+                            <label class="selector-label" for="groupSelect">Group</label>
+                            <select id="groupSelect"></select>
+                        </div>
+                        <button id="lowStockFilter" class="stock-filter" type="button" aria-pressed="false">Low / Out</button>
+                        <button id="purchaseOrdersButton" class="stock-filter" type="button">Orders <span id="overdueOrderBadge" class="overdue-order-badge" aria-hidden="true" hidden></span></button>
+                        <div id="futureTimeline" class="future-timeline" hidden>
+                            <button id="futureCalendarButton" type="button" aria-expanded="false" aria-controls="futureCalendarPanel"><span>Future:</span> <span id="futureTimelineValue"></span><span class="future-calendar-chevron" aria-hidden="true"></span></button>
+                            <div id="futureCalendarPanel" class="future-calendar-panel" hidden>
+                                <label for="futureCalendarDate">Show future stock through</label>
+                                <input id="futureCalendarDate" type="date" aria-describedby="futureTimelineHint">
+                                <div class="future-calendar-actions"><button id="futureAllOrders" type="button">All orders</button></div>
+                                <p id="futureTimelineHint">Orders without an expected date appear in All orders.</p>
+                            </div>
                         </div>
                         <div class="search-field">
                             <input id="search" type="search" aria-label="Search items" placeholder="Search...">
@@ -48,7 +62,7 @@
                         </button>
                     </div>
                 </div>
-                <button id="accountSettingsButton" class="account-settings-button" type="button" aria-label="Account settings" title="Account settings" hidden>
+                <button id="accountSettingsButton" class="account-settings-button" type="button" aria-label="Profile menu" title="Profile menu" aria-haspopup="true" aria-expanded="false" aria-controls="profileMenu" hidden>
                         <span class="account-avatar" aria-hidden="true">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="8" r="3.25"/><path d="M5.5 19a6.5 6.5 0 0 1 13 0" stroke-linecap="round"/></svg>
                             <img id="headerAvatarImage" class="account-avatar-image" alt="" hidden>
@@ -58,9 +72,14 @@
                             <span id="connectionStatus" class="connection-status" role="status" aria-live="polite" hidden></span>
                         </span>
                 </button>
+                <div id="profileMenu" class="profile-menu" hidden>
+                    <button id="openAccountSettings" type="button">Account settings</button>
+                    <button id="openInventorySummary" type="button">Inventory summary</button>
+                </div>
             </header>
             <div id="accountScreenMount"><p role="status">Loading account screen…</p></div>
             <div id="inventoryView" class="inventory-view" hidden>
+            <div id="initializationNotice" role="alert" hidden></div>
             <div id="notice" role="status" aria-live="polite"></div>
             <div id="inventoryTable" class="scroll">
                 <table role="table">
@@ -77,6 +96,7 @@
                             <th role="columnheader" class="num-head" aria-sort="none"><button class="sort-header"
                                     data-sort="current" aria-label="Sort by on-hand quantity">ON HAND <span
                                         class="sort-indicator" aria-hidden="true"></span></button></th>
+                            <th id="futureOnHandHeader" role="columnheader" class="num-head">FUTURE ON HAND</th>
                             <th role="columnheader" class="num-head" aria-sort="none"><button class="sort-header"
                                     data-sort="order" aria-label="Sort by quantity to order">TO ORDER <span
                                         class="sort-indicator" aria-hidden="true"></span></button></th>
@@ -87,8 +107,32 @@
                 <p id="emptyState" class="empty-state" role="status" hidden>No matching items.</p>
             </div>
             </div>
+            <section id="summaryView" class="summary-view" aria-labelledby="summaryTitle" hidden>
+                <header class="summary-heading">
+                    <h2 id="summaryTitle" tabindex="-1">Inventory summary</h2>
+                    <p id="summaryOwner" class="summary-owner"></p>
+                </header>
+                <div id="summaryContent" class="summary-content" role="status" aria-live="polite"></div>
+            </section>
         </section>
     </main>
+    <dialog id="ordersDialog" aria-labelledby="ordersTitle">
+        <header class="dialog-heading"><div><h2 id="ordersTitle">Purchase orders</h2><p class="orders-intro">Plan incoming stock and track deliveries.</p></div><button id="closeOrders" class="dialog-close" type="button" aria-label="Close purchase orders">×</button></header>
+        <label class="future-stock-setting"><span>Show future on hand</span><input id="showFutureOnHand" type="checkbox" role="switch" checked></label>
+        <form id="purchaseOrderForm" class="purchase-order-form">
+            <h3 class="purchase-form-title">New order</h3>
+            <label class="purchase-search-field">Search items <input id="purchaseItemSearch" type="search" placeholder="Search by item or group" autocomplete="off"></label>
+            <label>Item <select id="purchaseItem" required></select></label>
+            <label><span id="purchaseQuantityLabel">Quantity</span><input id="purchaseQuantity" type="number" min="1" max="2147483647" step="1" value="1" required></label>
+            <label class="purchase-date-field">Expected date <input id="purchaseDate" type="date" required></label>
+            <p id="purchaseUnitHint" class="purchase-hint"></p>
+            <button class="primary" type="submit">Add order</button>
+        </form>
+        <p id="purchaseMessage" role="status" aria-live="polite"></p>
+        <div class="purchase-list-heading"><h3>Open orders</h3><span id="purchaseOrderCount"></span></div>
+        <p id="overdueOrderNotice" class="overdue-order-notice" role="status" hidden></p>
+        <ul id="purchaseOrderList" class="purchase-order-list"></ul>
+    </dialog>
     <dialog id="modal" aria-labelledby="modalTitle">
         <form id="newItem">
             <header class="dialog-heading" tabindex="-1">
@@ -107,10 +151,30 @@
                     placeholder="e.g. Cakes" autocomplete="off">
                 <datalist id="groupOptions"></datalist>
             </label>
+            <div class="dialog-fields">
+                <label class="dialog-field">
+                    <span class="field-caption">On hand unit</span>
+                    <input id="itemUnit" name="unit" maxlength="20" placeholder="e.g. pieces" autocomplete="off">
+                </label>
+                <label class="dialog-field">
+                    <span class="field-caption">To order unit</span>
+                    <input id="itemOrderUnit" name="order_unit" maxlength="20" placeholder="Same as on hand" autocomplete="off">
+                </label>
+            </div>
+            <label class="dialog-field">
+                <span class="field-caption">Conversion factor</span>
+                <input name="conversion_factor" type="number" min="0.000001" max="2147483647" step="any" value="1" required>
+                <small class="dialog-hint">On hand units per 1 To order unit (for example, 6 pieces per box).</small>
+            </label>
+            <label id="futureUnitField" class="future-unit-field" hidden>
+                <span>Future on hand display unit</span>
+                <select id="futureUnitSelect"><option value="on_hand">On hand</option><option value="order">To order</option></select>
+                <small>Display preference is saved on this device.</small>
+            </label>
             <label class="tracking-toggle">
                 <span class="tracking-toggle-copy">
                     <span class="tracking-toggle-title">Track quantity</span>
-                    <span class="tracking-toggle-description" aria-hidden="true">Add on-hand and target counts for this item</span>
+                    <span class="tracking-toggle-description" aria-hidden="true">Add on-hand quantity and a target in To order units</span>
                 </span>
                 <input id="trackQuantity" type="checkbox" checked>
             </label>
@@ -123,10 +187,12 @@
                     <span class="field-caption">Target (optional)</span>
                     <input name="goal" type="number" min="0" max="2147483647" step="1" disabled>
                 </label>
+                <small class="dialog-hint">On hand uses the On hand unit; target uses the To order unit.</small>
             </div>
             <div class="dialog-actions">
                 <button type="button" id="deleteItem" class="danger" hidden>Delete</button>
                 <div class="dialog-actions-main">
+                    <button id="orderItem" type="button" hidden>Order item</button>
                     <button class="primary" id="saveItem" type="submit">Add item</button>
                 </div>
             </div>

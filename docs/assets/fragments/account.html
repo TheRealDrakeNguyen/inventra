@@ -1,4 +1,11 @@
 <section id="authView" class="auth-view" aria-labelledby="authTitle">
+    <div class="auth-emblem" aria-hidden="true">
+        <svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path class="auth-emblem-top" d="M24 7 40 16 24 25 8 16 24 7Z" />
+            <path class="auth-emblem-middle" d="m8 23 16 9 16-9" />
+            <path class="auth-emblem-bottom" d="m8 30 16 9 16-9" />
+        </svg>
+    </div>
     <h2 id="authTitle">Sign in to Inventra</h2>
     <p id="authDescription">Sign in to access your inventory.</p>
     <form id="authForm" class="auth-form">
@@ -72,7 +79,9 @@
                         <label><input name="can_add" type="checkbox"> Add</label>
                         <label><input name="can_edit" type="checkbox"> Edit</label>
                         <label><input name="can_delete" type="checkbox"> Delete</label>
+                        <label><input name="can_order" type="checkbox"> Order</label>
                     </div>
+                    <p class="inventory-order-permission-hint">Order access includes placing, receiving, and cancelling purchase orders. Receiving updates on-hand stock.</p>
                 </fieldset>
                 <div class="inventory-share-submit">
                     <button class="primary" type="submit">Share access</button>

@@ -1,6 +1,10 @@
 (() => {
-  const $ = id => document.getElementById(id);
-  const accountScript = document.querySelector('script[src$="account.js"]');
+  const $ = id => {
+    const element = document.getElementById(id);
+    if (!element) throw new Error(`Missing interface element: ${id}. Reload the page to update the app.`);
+    return element;
+  };
+  const accountScript = document.currentScript;
   const appBaseUrl = accountScript
     ? new URL('../..', accountScript.src)
     : new URL('./', window.location.href);
@@ -29,9 +33,12 @@
   let sharingUserId = null;
   let sharingBusy = false;
   let shareListRequest = 0;
-  const sharePermissions = { can_add: 'Add', can_edit: 'Edit', can_delete: 'Delete' };
+  const sharePermissions = { can_add: 'Add', can_edit: 'Edit', can_delete: 'Delete', can_order: 'Order' };
 
-  function getRouteFromLocation() {
+  function getRouteFromLocation(useHistoryState = false) {
+    if (useHistoryState && window.history.state?.inventraRoute) {
+      return ['account', 'summary'].includes(window.history.state.inventraRoute) ? window.history.state.inventraRoute : 'inventory';
+    }
     const currentUrl = new URL(window.location.href);
     const currentPath = currentUrl.pathname.replace(/\/?$/, '/');
     return currentUrl.searchParams.get('route') === 'account' || currentPath === accountUrl.pathname
@@ -39,30 +46,36 @@
       : 'inventory';
   }
 
-  function routeUrl(route) {
-    return route === 'account' ? accountUrl : homeUrl;
+  function routeUrl() {
+    return homeUrl;
   }
 
   function updateRouteHistory(route, method, returnToInventory = false) {
     const state = { inventraRoute: route, returnToInventory };
-    window.history[`${method}State`](state, '', routeUrl(route).href);
+    window.history[`${method}State`](state, '', routeUrl().href);
   }
 
   function renderRoute({ loadShares = false, focus = false, previousRoute = null } = {}) {
     if (!routingInitialized) return;
     const signedIn = Boolean(getCurrentUserId());
     const showingAccount = currentRoute === 'account' && signedIn;
+    const showingSummary = currentRoute === 'summary' && signedIn;
+    const showingDetail = showingAccount || showingSummary;
     $('accountView').hidden = !showingAccount;
-    $('accountBackButton').hidden = !showingAccount;
-    $('brandMark').hidden = showingAccount;
-    $('inventoryTools').hidden = !signedIn || showingAccount;
-    $('inventoryView').hidden = !signedIn || showingAccount;
+    $('summaryView').hidden = !showingSummary;
+    $('accountBackButton').hidden = !showingDetail;
+    $('brandMark').hidden = showingDetail;
+    $('inventoryTools').hidden = !signedIn || showingDetail;
+    $('inventoryView').hidden = !signedIn || showingDetail;
     $('accountSettingsButton').hidden = !signedIn;
 
     if (showingAccount) {
       if (loadShares && !sharingBusy) void loadInventoryShares();
       if (focus) $('accountTitle').focus();
-    } else if (signedIn && previousRoute === 'account') {
+    } else if (showingSummary) {
+      if (focus) $('summaryTitle').focus();
+      document.dispatchEvent(new CustomEvent('inventra:open-summary'));
+    } else if (signedIn && (previousRoute === 'account' || previousRoute === 'summary')) {
       $('accountSettingsButton').focus();
       onBackToInventory();
     }
@@ -71,7 +84,7 @@
   function initializeRouting() {
     currentRoute = getRouteFromLocation();
     const currentUrl = new URL(window.location.href);
-    if (currentUrl.searchParams.has('route')) {
+    if (currentUrl.searchParams.has('route') || currentRoute === 'account') {
       updateRouteHistory(currentRoute, 'replace');
     } else {
       window.history.replaceState(
@@ -83,10 +96,10 @@
     routingInitialized = true;
     window.addEventListener('popstate', () => {
       const previousRoute = currentRoute;
-      currentRoute = getRouteFromLocation();
+      currentRoute = getRouteFromLocation(true);
       renderRoute({
         loadShares: currentRoute === 'account',
-        focus: currentRoute === 'account',
+        focus: currentRoute === 'account' || currentRoute === 'summary',
         previousRoute,
       });
     });
@@ -96,17 +109,17 @@
     const previousRoute = currentRoute;
     if (route !== currentRoute) {
       currentRoute = route;
-      updateRouteHistory(route, method, route === 'account' && method === 'push');
+      updateRouteHistory(route, method, previousRoute === 'inventory' && route !== 'inventory' && method === 'push');
     }
     renderRoute({
       loadShares: route === 'account',
-      focus: route === 'account',
+      focus: route === 'account' || route === 'summary',
       previousRoute,
     });
   }
 
   function backToInventory() {
-    if (currentRoute === 'account' && window.history.state?.returnToInventory) {
+    if (currentRoute !== 'inventory' && window.history.state?.returnToInventory) {
       window.history.back();
       return;
     }
@@ -255,14 +268,32 @@
   }
 
   function applySession(session) {
+    // Switch the authentication view immediately after the session changes.
+    // Account details are populated afterwards and must not leave both screens visible.
+    if (!recoveryMode) $('authView').hidden = Boolean(session?.user);
+    currentAccountUser = session?.user || null;
+    updateDisplayName(currentAccountUser, true);
+    void refreshProfileAvatar(currentAccountUser);
+    if (!session?.user && currentRoute === 'account') {
+      currentRoute = 'inventory';
+      updateRouteHistory(currentRoute, 'replace');
+    }
     $('accountView').hidden = true;
     $('accountBackButton').hidden = true;
     $('brandMark').hidden = false;
     $('accountEmail').textContent = session?.user?.email || '';
     $('accountId').textContent = session?.user?.id || '';
-    $('accountNotice').textContent = '';
-    currentAccountUser = session?.user || null;
-    void refreshProfileAvatar(currentAccountUser);
+    // Older cached account fragments may not include the account status region.
+    let accountNotice = document.getElementById('accountNotice');
+    if (!accountNotice) {
+      accountNotice = document.createElement('p');
+      accountNotice.id = 'accountNotice';
+      accountNotice.className = 'account-delete-error';
+      accountNotice.setAttribute('role', 'status');
+      accountNotice.setAttribute('aria-live', 'polite');
+      $('accountView').append(accountNotice);
+    }
+    accountNotice.textContent = '';
     const nextSharingUserId = session?.user?.id || null;
     if (nextSharingUserId !== sharingUserId) {
       sharingUserId = nextSharingUserId;
@@ -282,7 +313,6 @@
       $('inventoryShareListMessage').textContent = '';
       setSharingBusy(false);
     }
-    updateDisplayName(session?.user, true);
     $('displayNameMessage').textContent = '';
     if (recoveryMode) return;
 
@@ -304,7 +334,7 @@
 
     for (const share of shares) {
       const prior = existing.get(share.shared_with_id);
-      const saved = Object.keys(sharePermissions).map(name => share[name] ?? (share.access_level === 'editor'));
+      const saved = Object.keys(sharePermissions).map(name => share[name] ?? (name !== 'can_order' && share.access_level === 'editor'));
       if (prior?.dataset.email === share.email && prior.dataset.permissions === JSON.stringify(saved)) {
         entries.push(prior);
         continue;
@@ -435,6 +465,7 @@
       p_can_add: form.elements.can_add.checked,
       p_can_edit: form.elements.can_edit.checked,
       p_can_delete: form.elements.can_delete.checked,
+      p_can_order: form.elements.can_order.checked,
     };
   }
 
@@ -506,14 +537,48 @@
         ? await client.auth.signUp({ email, password })
         : await client.auth.signInWithPassword({ email, password });
       if (result.error) throw result.error;
+      if (result.data.session) onSessionChange(result.data.session);
       if (signUp && !result.data.session) {
         $('authMessage').textContent = 'Check your email for a confirmation link, then sign in.';
       }
     } catch (error) {
-      $('authMessage').textContent = error.message;
+      $('authMessage').textContent = error.name === 'AbortError' || /aborted|aborterror/i.test(error.message || '')
+        ? 'Sign-in took too long. Check your connection and try again.'
+        : error.message;
     } finally {
       for (const button of form.querySelectorAll('button')) button.disabled = false;
     }
+  }
+
+  function bindProfileNavigation() {
+    const closeProfileMenu = () => {
+      $('profileMenu').hidden = true;
+      $('accountSettingsButton').setAttribute('aria-expanded', 'false');
+    };
+    $('accountSettingsButton').onclick = () => {
+      const opening = $('profileMenu').hidden;
+      $('profileMenu').hidden = !opening;
+      $('accountSettingsButton').setAttribute('aria-expanded', String(opening));
+    };
+    $('openAccountSettings').onclick = () => {
+      closeProfileMenu();
+      $('shareInventoryMessage').textContent = '';
+      navigateToRoute('account');
+    };
+    $('openInventorySummary').onclick = () => {
+      closeProfileMenu();
+      navigateToRoute('summary');
+    };
+    document.addEventListener('click', event => {
+      if (!event.target.closest('#profileMenu, #accountSettingsButton')) closeProfileMenu();
+    });
+    document.addEventListener('keydown', event => {
+      if (event.key === 'Escape' && !$('profileMenu').hidden) {
+        closeProfileMenu();
+        $('accountSettingsButton').focus();
+      }
+    });
+    $('accountBackButton').onclick = backToInventory;
   }
 
   function bindAccountUi() {
@@ -701,11 +766,6 @@
     };
 
     $('inventoryShareRetry').onclick = () => void loadInventoryShares();
-    $('accountSettingsButton').onclick = () => {
-      $('shareInventoryMessage').textContent = '';
-      navigateToRoute('account');
-    };
-    $('accountBackButton').onclick = backToInventory;
     $('signOut').onclick = async () => {
       if (!client) return;
       const { error } = await client.auth.signOut();
@@ -787,7 +847,7 @@
       onBackToInventory = options.onBackToInventory;
       onRecoveryComplete = options.onRecoveryComplete;
       try {
-        const response = await fetch(new URL('assets/fragments/account.html', appBaseUrl));
+        const response = await fetch(new URL('assets/fragments/account.html', appBaseUrl), { cache: 'no-store' });
         if (!response.ok) throw new Error(`Account screen request failed (${response.status}).`);
         $('accountScreenMount').innerHTML = await response.text();
       } catch (error) {
@@ -796,8 +856,9 @@
         mount.setAttribute('role', 'alert');
         return;
       }
-      bindAccountUi();
       initializeRouting();
+      bindProfileNavigation();
+      bindAccountUi();
       if (!client) {
         $('authMessage').textContent = 'Unable to load sign-in. Check your connection and reload.';
         return;
