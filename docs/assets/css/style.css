@@ -261,6 +261,10 @@ dialog[open]::backdrop {
 .auth-actions .primary { flex: 1 0 100%; box-shadow: 0 4px 10px #873b4224; }
 .auth-actions button:not(.primary) { border-color: transparent; background: transparent; color: #765f50; font-size: 14px; }
 .auth-actions button:not(.primary):hover:not(:disabled) { background: #f5eee7; color: var(--wine); filter: none; }
+.auth-divider { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 12px; }
+.auth-divider::before, .auth-divider::after { height: 1px; flex: 1; background: var(--line); content: ''; }
+.auth-form .google-sign-in { min-height: 46px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--ink); font-weight: 600; }
+.auth-form .google-sign-in:hover:not(:disabled) { border-color: #cbb8a5; background: #faf7f2; filter: none; }
 body {
     display: flex;
     height: 100vh;

@@ -550,6 +550,27 @@
     }
   }
 
+  async function signInWithGoogle() {
+    if (!client) {
+      $('authMessage').textContent = 'Unable to load sign-in. Check your connection and reload.';
+      return;
+    }
+    const buttons = [...$('authForm').querySelectorAll('button')];
+    buttons.forEach(button => { button.disabled = true; });
+    $('authMessage').textContent = 'Connecting to Google…';
+    try {
+      const { error } = await client.auth.signInWithOAuth({
+        provider: 'google',
+        options: { redirectTo: homeUrl.href },
+      });
+      if (error) throw error;
+    } catch (error) {
+      $('authMessage').textContent = `Could not sign in with Google: ${error.message}`;
+    } finally {
+      buttons.forEach(button => { button.disabled = false; });
+    }
+  }
+
   function bindProfileNavigation() {
     const closeProfileMenu = () => {
       $('profileMenu').hidden = true;
@@ -596,6 +617,7 @@
       event.preventDefault();
       void authenticate(false);
     };
+    $('googleSignIn').onclick = () => void signInWithGoogle();
     $('signUp').onclick = () => void authenticate(true);
     $('forgotPassword').onclick = () => {
       $('recoveryEmail').value = $('authForm').elements.email.value.trim();

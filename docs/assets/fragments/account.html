@@ -13,6 +13,8 @@
         <label class="dialog-field"><span class="field-caption">Password</span><input name="password" type="password" autocomplete="current-password" minlength="6" required></label>
         <p id="authMessage" role="status" aria-live="polite"></p>
         <div class="auth-actions"><button class="primary" type="submit">Sign in</button><button id="signUp" type="button">Create account</button><button id="forgotPassword" type="button">Forgot password?</button></div>
+        <div class="auth-divider" aria-hidden="true"><span>or</span></div>
+        <button id="googleSignIn" class="google-sign-in" type="button">Continue with Google</button>
     </form>
     <form id="recoveryRequestForm" class="auth-form" hidden>
         <label class="dialog-field"><span class="field-caption">Email</span><input id="recoveryEmail" type="email" autocomplete="email" required></label>
