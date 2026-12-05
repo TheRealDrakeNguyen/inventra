@@ -142,6 +142,8 @@
   }
 
   function showProfileAvatar(url) {
+    const card = document.querySelector('.account-profile-card');
+    card?.style.removeProperty('--profile-background-image');
     for (const [imageId, fallback] of [
       ['headerAvatarImage', $('accountSettingsButton').querySelector('.account-avatar svg')],
       ['profileAvatarImage', $('profileAvatarImage').previousElementSibling],
@@ -155,6 +157,9 @@
           if (image.src !== image.dataset.avatarUrl) return;
           image.hidden = false;
           fallback.hidden = true;
+          if (imageId === 'profileAvatarImage' && card) {
+            card.style.setProperty('--profile-background-image', `url(${JSON.stringify(url)})`);
+          }
         };
         image.src = url;
       } else {
